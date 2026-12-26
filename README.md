@@ -1,18 +1,10 @@
 # book2md
 
-Turn a DRM-free ebook into local Markdown files.
-
-Criado por [@pedrosatin](https://github.com/pedrosatin)
+Turn a DRM-free ebook into Markdown files you can search, edit and link, with the images included. It converts EPUB, PDF and MOBI on your machine.
 
 ```bash
 book2md ~/books/book.epub -o ~/notes/book
 ```
-
-```text
-Converted book.epub to /home/you/notes/book
-```
-
-EPUB output keeps the book's reading order, local images, and internal links:
 
 ```text
 book/
@@ -23,61 +15,39 @@ book/
 └── images/
 ```
 
-## Dependencies
+- **Keeps the book's order.** Each EPUB section becomes a numbered file, with an index in `README.md`.
+- **Keeps links and images.** Internal links point to the new files, and images are saved next to them.
+- **Needs only Python for EPUB.** PDF and MOBI use Poppler and Calibre.
+- **Treats the book as untrusted.** Scripts, remote images and unsafe links are left out of the Markdown.
+- **Never overwrites.** It refuses to write into an existing output directory.
 
-| Format | Required | Notes |
-| --- | --- | --- |
-| EPUB | Python 3.10+ | No extra reader required. |
-| PDF | Poppler: `pdftotext` and `pdfimages` | The PDF needs selectable text. |
-| MOBI | Calibre: `ebook-convert` | `book2md` converts the MOBI to EPUB first. |
+> [!NOTE]
+> book2md does not remove DRM and does not run OCR, so scanned PDFs fail with a clear message. Complex tables may need a manual cleanup.
 
-`book2md` does not remove DRM. It does not run OCR on scanned PDFs.
+## Install
 
-## Setup
-
-Clone the repository and install the command:
-
-```bash
-git clone https://github.com/pedrosatin/book2md.git ~/Work/book2md
-python -m pip install ~/Work/book2md
-```
-
-Install the format readers you need:
+You need Python 3.10 or newer.
 
 ```bash
-sudo pacman -S poppler          # PDF support on Arch
-sudo pacman -S calibre          # MOBI support on Arch
+python -m pip install git+https://github.com/pedrosatin/book2md.git
 ```
 
-On Debian or Ubuntu:
+| Format | Also needs | Arch | Debian or Ubuntu |
+| --- | --- | --- | --- |
+| EPUB | nothing | | |
+| PDF with selectable text | Poppler | `sudo pacman -S poppler` | `sudo apt install poppler-utils` |
+| MOBI | Calibre | `sudo pacman -S calibre` | `sudo apt install calibre` |
+
+## Use
 
 ```bash
-sudo apt install poppler-utils  # PDF support
-sudo apt install calibre        # MOBI support
-```
-
-Check the installation:
-
-```bash
-command -v book2md
-book2md --help
-```
-
-## Usage
-
-```text
-book2md INPUT [-o OUTPUT]
-```
-
-```bash
-book2md book.epub
+book2md book.epub                 # creates book-markdown/ next to the file
 book2md book.pdf -o notes/book
 book2md book.mobi
 ```
 
-Without `-o`, `book2md` creates `book-markdown/` beside the source file. It refuses to overwrite an existing output directory.
-
-## Output by format
+<details>
+<summary>What each format produces</summary>
 
 **EPUB.** Creates one Markdown file for each item in the EPUB reading order, plus a `README.md` index and an `images/` directory.
 
@@ -85,25 +55,12 @@ Without `-o`, `book2md` creates `book-markdown/` beside the source file. It refu
 
 **MOBI.** Uses Calibre to create an EPUB, then uses the EPUB converter. The result has the same structure as EPUB output.
 
-## Known limitations
-
 The EPUB converter handles prose, headings, lists, code blocks, links, and images. Complex tables and publisher-specific XHTML may need cleanup after conversion.
 
-## Tests
+</details>
 
-```bash
-python -m unittest discover -s tests -v
-```
-
-## Contributing
-
-Contributions and bug reports are welcome at https://github.com/pedrosatin/book2md/issues.
-
-## License
-
-MIT
-
-## Conversion limits
+<details>
+<summary>Size and time limits</summary>
 
 EPUB archives are limited to 10,000 unique entries, 256 MiB of declared uncompressed data,
 64 MiB per entry and a compression ratio of 200. Decompression streams enforce the entry
@@ -119,7 +76,10 @@ writes one file per occurrence, extraction also stops when the `images/` directo
 about 256 MiB. The size is checked every 0.2 seconds, so a fast writer can go past the cap
 by what it writes in that interval. Byte-identical images are kept only once.
 
-## Markdown safety
+</details>
+
+<details>
+<summary>How book content is made safe in Markdown</summary>
 
 Book content is treated as untrusted. In the Markdown output:
 
@@ -137,7 +97,10 @@ Book content is treated as untrusted. In the Markdown output:
 - PDF text is placed in one fenced code block, exactly as `pdftotext -layout` extracts it.
   The fence is longer than any run of backticks in the text.
 
-## Errors
+</details>
+
+<details>
+<summary>Errors, and using it as a library</summary>
 
 If a conversion fails, `book2md` removes the output directory it created and prints one
 message. Corrupt archives, encrypted or unsupported archive entries, incomplete package
@@ -148,4 +111,21 @@ and printed paths are replaced with spaces.
 When `convert_epub`, `convert_mobi` or `convert_pdf` is called as a library, the output
 directory must not exist or must be empty. A directory that already holds files is refused.
 
-Run offline tests with `PYTHONPATH=src python3 -m unittest discover -s tests -v`.
+</details>
+
+<details>
+<summary>Tests</summary>
+
+From a clone, with no network:
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+```
+
+</details>
+
+## Contributing
+
+Contributions and bug reports are welcome at https://github.com/pedrosatin/book2md/issues.
+
+Made by [@pedrosatin](https://github.com/pedrosatin). MIT, see [LICENSE](LICENSE).
