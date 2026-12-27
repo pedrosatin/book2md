@@ -146,12 +146,14 @@ class XHTMLToMarkdown(HTMLParser):
         if href.startswith(("http://", "https://", "mailto:")):
             return safe
         target, separator, fragment = href.partition("#")
-        resolved = (
-            self.source_path
-            if not target
-            else posixpath.normpath(posixpath.join(posixpath.dirname(self.source_path), target))
-        )
-        rewritten = self.file_map.get(resolved, target)
+        base = posixpath.dirname(self.source_path)
+        resolved = self.source_path if not target else posixpath.normpath(posixpath.join(base, target))
+        rewritten = self.file_map.get(resolved)
+        if rewritten is None and target:
+            decoded = posixpath.normpath(posixpath.join(base, unquote(target)))
+            rewritten = self.file_map.get(decoded)
+        if rewritten is None:
+            rewritten = target
         result = f"{rewritten}{separator}{fragment}" if separator else rewritten
         return quote_target(result)
 
