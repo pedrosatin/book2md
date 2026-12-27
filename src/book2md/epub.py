@@ -3,6 +3,7 @@ import re
 import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 
 from .errors import ConversionError
@@ -197,7 +198,8 @@ class XHTMLToMarkdown(HTMLParser):
             self.write("\n```\n")
             self.pre_depth = 0
         text = "".join(self.output)
-        text = re.sub(r"[ \t]+\n", "\n", text)
+        # A regex for trailing blanks backtracks quadratically on long space runs.
+        text = "\n".join(line.rstrip(" \t") for line in text.split("\n"))
         text = re.sub(r"\n{3,}", "\n\n", text)
         return text.strip() + "\n"
 
@@ -242,11 +244,17 @@ def convert_archive(source: Path, output: Path) -> None:
                 for item in package.findall("opf:manifest/opf:item", ns)
             }
             opf_dir = posixpath.dirname(rootfile)
+            names = set(archive.namelist())
             documents = []
             for itemref in package.findall("opf:spine/opf:itemref", ns):
                 item = manifest.get(itemref.attrib["idref"])
                 if item and item.get("media-type") in {"application/xhtml+xml", "text/html"}:
-                    documents.append(posixpath.normpath(posixpath.join(opf_dir, item["href"])))
+                    document = posixpath.normpath(posixpath.join(opf_dir, item["href"]))
+                    if document not in names:
+                        document = posixpath.normpath(posixpath.join(opf_dir, unquote(item["href"])))
+                    if document not in names:
+                        raise ConversionError(f"The EPUB is missing a chapter: {item['href']}")
+                    documents.append(document)
         except KeyError as error:
             raise ConversionError(
                 f"The EPUB package has a manifest or spine item without {error}."
