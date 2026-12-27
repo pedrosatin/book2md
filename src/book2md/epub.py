@@ -130,6 +130,10 @@ class XHTMLToMarkdown(HTMLParser):
                     posixpath.join(posixpath.dirname(self.source_path), source)
                 )
                 alt = re.sub(r"\s+", " ", attributes.get("alt", "") or "")
+                if target not in self.image_map:
+                    target = posixpath.normpath(
+                        posixpath.join(posixpath.dirname(self.source_path), unquote(source))
+                    )
                 if target in self.image_map:
                     self.write(f"![{escape_text(alt)}]({quote_target(self.image_map[target])})")
                 else:
@@ -272,10 +276,18 @@ def convert_archive(source: Path, output: Path) -> None:
         }
         prepare_output(output)
         image_map = {}
-        images_dir = (output / "images").resolve()
+        declared = set()
+        for item in manifest.values():
+            if item.get("media-type", "").startswith("image/") and item.get("href"):
+                name = posixpath.normpath(posixpath.join(opf_dir, item["href"]))
+                if name not in names:
+                    name = posixpath.normpath(posixpath.join(opf_dir, unquote(item["href"])))
+                declared.add(name)
         for name in archive.namelist():
-            if name.startswith("OEBPS/images/") and not name.endswith("/"):
-                relative = Path(name).relative_to("OEBPS/images")
+            legacy = name.startswith("OEBPS/images/")
+            if (legacy or name in declared) and not name.endswith("/"):
+                relative = Path(name).relative_to("OEBPS/images") if legacy else Path(name)
+                images_dir = (output / ("images" if legacy else "assets")).resolve()
                 destination = (images_dir / relative).resolve()
                 if not destination.is_relative_to(images_dir):
                     raise ConversionError(f"Insecure image path in EPUB archive: {name}")
