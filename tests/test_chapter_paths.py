@@ -58,10 +58,17 @@ class ChapterPathTests(unittest.TestCase):
             source,
             "my%20book.xhtml",
             "my book.xhtml",
-            body='<p><a href="my%20book.xhtml#sec">Jump</a></p>',
+            body='<p><a href="next.xhtml#sec">Jump</a></p>',
             second=("next.xhtml", "next.xhtml", '<p id="sec">Next</p>'),
         )
-        # Link to the same chapter by encoded href should resolve via file_map.
+        output = self.root / "out-linked"
+        convert_epub(source, output)
+        pages = {path.name: path.read_text() for path in output.glob("*.md")}
+        first = next(text for name, text in pages.items() if name.startswith("01-"))
+        second_name = next(name for name in pages if name.startswith("02-"))
+        self.assertIn(f"]({second_name}#sec)", first)
+        self.assertIn("Next", pages[second_name])
+
         source2 = self.root / "self-link.epub"
         make_epub(
             source2,
@@ -69,9 +76,9 @@ class ChapterPathTests(unittest.TestCase):
             "my book.xhtml",
             body='<p><a href="my%20book.xhtml#sec">Jump</a><span id="sec">Here</span></p>',
         )
-        output = self.root / "out-self"
-        convert_epub(source2, output)
-        markdown = next(output.glob("*.md")).read_text()
+        output2 = self.root / "out-self"
+        convert_epub(source2, output2)
+        markdown = next(output2.glob("*.md")).read_text()
         self.assertIn("](", markdown)
         self.assertNotIn(".xhtml", markdown.split("](")[1].split(")")[0])
 
